@@ -1,0 +1,16 @@
+# PharmaGuard Regulatory RAG Dependencies — tested on Windows, Python 3.13.14 (CPU)
+
+# Stage 1 (Document Ingestion & Chunking)
+PyMuPDF==2.3
+
+# Stage 2 (Embeddings, FAISS CPU, BM25, Hybrid RRF)
+# Install CPU PyTorch wheel first on Windows without GPU:
+#   pip install --index-url https://download.pytorch.org/whl/cpu torch==2.16.0+cpu
+torch==2.16.0+cpu
+transformers==5.27.1
+sentence-transformers==6.3.0
+faiss-cpu==1.16.1
+rank-bm25==0.2.2
+numpy==2.5.3
+
+# Stage 3+ dependencies will be pinned after testing (e.g. accelerate if needed)

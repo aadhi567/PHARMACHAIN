@@ -1,126 +1,188 @@
-# PHARMAGUARD
+# PharmaGuard — AI-Powered Pharmaceutical Waste Management and Regulatory Intelligence Platform
 
-> **AI-assisted pharmaceutical reverse-chain compliance and fraud detection platform.**
+PharmaGuard tracks pharmaceutical batches from manufacture through retail expiry, reverse-logistics pickup, authorized destruction, and fraud anomaly detection — now enhanced with a **local, CPU-only, open-source Retrieval-Augmented Generation (RAG) Regulatory Intelligence module** grounded in official Indian pharmaceutical disposal regulations.
 
-PharmaGuard provides closed-loop reverse logistics tracking for pharmaceuticals across all handoff stages (**Pharmacy Retailer → Logistics Distributor → Manufacturer Quarantine → State-Authorized Waste Facility → Verified Destruction**). It enforces deterministic statutory compliance, uses computer vision OCR for package label tampering inspection, and applies Isolation Forest machine learning to flag behavioral supply chain anomalies.
+> **Disclaimer:** AI-assisted regulatory lookup. Verify the cited official documents before making compliance decisions.
 
 ---
 
-## Quick Start (One-Command Startup)
+## Problem Statement
 
-1. Open the project root folder in your terminal:
-   ```cmd
-   cd c:\Users\admin\Documents\pharmathon
-   ```
-2. Run the Windows one-command startup batch script:
-   ```cmd
-   start_pharmaguard.bat
-   ```
-3. Open your browser:
-   - **Frontend Application**: [http://localhost:5173](http://localhost:5173)
-   - **Backend API Engine**: [http://127.0.0.1:8000](http://127.0.0.1:8000)
-   - **Interactive API Docs (Swagger UI)**: [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)
+1. **Reverse-chain compliance gap:** Expired and recalled medicines risk re-entering the supply chain without tamper-evident lifecycle tracking and verified destruction certificates.
+2. **Regulatory lookup friction:** Compliance officers, retailers, and regulators must cross-reference dense Indian government gazettes, amendments, and CDSCO guidance documents (`BMW Rules 2016`, `2018/2019/2026 Amendments`, `CDSCO WI/01/DCC-P-25`) to determine proper segregation and disposal duties.
 
-To safely stop all background processes, run:
-```cmd
-stop_pharmaguard.bat
+---
+
+## Existing PharmaGuard Functionality
+
+- **Role-based compliance workspaces:** `RETAILER`, `DISTRIBUTOR`, `MANUFACTURER`, `WASTE_FACILITY`, `REGULATOR`
+- **Batch lifecycle & QR verification:** Registration, expiry tracking, return requests, pickup discrepancy checks, destruction certificates, and tamper alerts
+- **ML Anomaly Detection:** `IsolationForest` supply-chain handoff anomaly scoring (`backend/app/services/ml_service.py`)
+- **OCR Package Analysis:** Printed expiry vs database verification endpoints
+- **Database:** SQLAlchemy ORM with SQLite default (`backend/pharmaguard.db`) and optional Supabase PostgreSQL support
+
+---
+
+## RAG Regulatory Intelligence Architecture
+
+Built completely **without LangChain, paid APIs, or a dedicated GPU**.
+
+```mermaid
+flowchart LR
+    subgraph Offline["Offline Ingestion & Indexing"]
+        PDF["Official Regulatory PDFs<br/>(data/raw/*.pdf)"] --> PYMU["PyMuPDF 2.3 Extractor<br/>+ Table / TOC / Quality Filters"]
+        PYMU --> CHUNK["Section-Aware Chunker<br/>(300–400 tokens, ~50 overlap)"]
+        CHUNK --> JSONL["data/processed/chunks.jsonl"]
+        JSONL --> BM25I["BM25Okapi Legal Tokenizer<br/>(data/index/bm25_corpus.json)"]
+        JSONL --> EMB["BAAI/bge-small-en-v1.5<br/>(384-dim, normalized, CPU)"]
+        EMB --> FAISSI["FAISS CPU IndexFlatIP<br/>(data/index/faiss.index)"]
+    end
+
+    subgraph Online["Online Query (/api/regulatory/ask)"]
+        Q["User Question"] --> BM25S["BM25 Top-20"]
+        Q --> DENSES["FAISS Dense Top-20"]
+        BM25S --> RRF["Reciprocal Rank Fusion (k=60)"]
+        DENSES --> RRF
+        RRF --> CE["Cross-Encoder Reranker<br/>(ms-marco-MiniLM-L-6-v2)"]
+        CE --> MODE{"Mode"}
+        MODE -->|"Fast Search (default)"| FAST["Original Source Excerpts<br/>+ Citations (~2s)"]
+        MODE -->|"AI Assistant"| GEN["Qwen2.5-1.5B-Instruct<br/>(CPU, inference_mode)"]
+        GEN --> VAL["Citation & Completeness Gate"]
+        VAL -->|Verified| ANS["Cited Answer + [N] Sources"]
+        VAL -->|Insufficient / Unverified| WARN["Abstain or Suppress<br/>+ Original Evidence"]
+    end
 ```
 
 ---
 
-## Demo Reset Instructions
+## Technology Stack
 
-PharmaGuard includes a 1-click safe demo reset that clears test transactions and restores the baseline pharmaceutical batches and custody ledgers in the local canonical SQLite database (`backend/pharmaguard.db`):
-
-- **From the UI**: Click the **Reset Demo** button in the floating bottom controller or the top navigation bar (includes confirmation prompt).
-- **Via API**:
-  ```bash
-  curl -X POST http://127.0.0.1:8000/api/demo/reset
-  ```
+| Layer | Technologies |
+| --- | --- |
+| **Backend** | FastAPI, Uvicorn, SQLAlchemy, Pydantic v2, PyTorch (CPU), Transformers, Sentence Transformers |
+| **Retrieval & NLP** | `PyMuPDF==2.3`, `BAAI/bge-small-en-v1.5`, `faiss-cpu==1.16.1`, `rank-bm25==0.2.2`, `cross-encoder/ms-marco-MiniLM-L-6-v2`, `Qwen/Qwen2.5-1.5B-Instruct` |
+| **Frontend** | React 19, TypeScript, Vite 8, Tailwind CSS 4, Lucide React, Recharts |
 
 ---
 
-## Demo Users & Roles
+## Operating Modes
 
-PharmaGuard supports instant role switching from the top-right workspace profile switcher (no passwords required for local demo):
-
-| Actor Role | Display Name | Organization | Login Email |
-|---|---|---|---|
-| **RETAILER** | Dr. Rajesh Sharma | Apollo Pharmacy - Indiranagar, Bengaluru | `pharmacy_a@pharmaguard.io` |
-| **RETAILER** | Ananya Iyer | MedPlus Pharmacy - Koramangala, Bengaluru | `pharmacy_b@pharmaguard.io` |
-| **DISTRIBUTOR** | Vikram Singh | Apex Healthcare Logistics Ltd., Bengaluru Hub | `distributor@pharmaguard.io` |
-| **MANUFACTURER** | Kavita Reddy | Sun Pharma Laboratories Ltd., Vadodara | `manufacturer@pharmaguard.io` |
-| **REGULATOR** | Inspector A. K. Verma | CDSCO Central Office, New Delhi | `regulator@pharmaguard.io` |
+1. **Fast Search (default, `mode: "search"`):** Hybrid BM25 + FAISS + RRF + Cross-Encoder reranking. Returns ranked original source excerpts with section/page/year references in **~2 seconds** on CPU with no LLM invocation.
+2. **AI Assistant (`mode: "generate"`):** Full grounded RAG pipeline using `Qwen/Qwen2.5-1.5B-Instruct` with strict claim-level citation rules, completeness checks, lazy loading, and single-request concurrency guard (`asyncio.Semaphore(1)`). Unverified or truncated answers are **suppressed** automatically with a warning, falling back to original retrieved evidence.
 
 ---
 
-## Important Demo Scenarios
+## Regulatory API Endpoints
 
-### Scenario A — Expired Medicine Return Workflow
-1. Pharmacy A identifies expired Paracetamol batch `PCM500123` (registered expiry: `15/08/2026`).
-2. Creates return request (`RETURN_REQUESTED`).
-3. Apex Logistics confirms physical pickup, logs quantity 100 strips and scale weight 5.2 kg (`PICKUP_CONFIRMED` → `IN_TRANSIT`).
-4. Sun Pharma receives the return in their quarantine bay (`RECEIVED_BY_MANUFACTURER`).
-5. Batch is scheduled for disposal at EcoSafe Bio-Medical Facility (`AWAITING_DESTRUCTION`).
+| Method | Endpoint | Purpose |
+| --- | --- | --- |
+| `GET` | `/api/regulatory/status` | Live index metadata, chunk count, embedding dim, lazy-load states |
+| `GET` | `/api/regulatory/documents` | Indexed official documents with type, year, page count, chunk count |
+| `POST` | `/api/regulatory/ask` | Search (`mode: "search"`) or grounded generation (`mode: "generate"`) |
 
-### Scenario B — Verified Destruction
-1. Sun Pharma links the authorized certificate `CERT-ECO-2026-PCM123` issued by EcoSafe Bio-Medical Facility.
-2. The platform reconciles disposal certificate numbers, state waste authorization, and quantities.
-3. Batch status securely transitions to `DESTRUCTION_VERIFIED` / `CLOSED`.
-
-### Scenario C — Re-entry Fraud (P0 Hackathon Wow Moment)
-1. Using demo batch `PCM999888` (which was previously certified destroyed at EcoSafe):
-2. Scan or verify `PCM999888` at unauthorized MedPlus Pharmacy.
-3. Multi-signal rule engine detects that a destroyed batch has re-entered the market.
-4. Risk score: **95/100**, Severity: **CRITICAL**, Status: `REENTRY_DETECTED`.
-5. UI displays:
-   - 🚨 **FRAUD DETECTED**
-   - **95/100**
-   - **CRITICAL**
-   - **DO NOT ACCEPT OR DISPENSE**
-6. Automated alerts dispatched simultaneously to CDSCO Regulator, Sun Pharma Manufacturer, and Pharmacy Retailers.
-
-### Scenario D — OCR Label Tampering Inspection (P1 Wow Moment)
-1. Open the **Verify Batch** page (`/scan`) and select **Package OCR Inspection**.
-2. Select **Tampered Package** (preset demo imagery).
-3. Registered expiry: `15/08/2026`. Detected printed expiry: `15/08/2028`.
-4. OCR detects date extension fraud (`+30` risk score), moves status to `SUSPICIOUS`, logs `LABEL_TAMPERING` incident, and alerts the regulator.
-
-### Scenario E — Regulator Incident Dashboard
-1. Navigate to **Regulator Hub** (`/regulator`).
-2. Review open fraud incidents, evidence dossiers, chain-of-custody immutable timeline, and geographic node tags.
-3. Generate formal PDF Incident Reports with cryptographic evidence hashes for statutory enforcement.
+Example request:
+```json
+{
+  "question": "How should expired medicines be segregated?",
+  "mode": "search",
+  "top_k": 5,
+  "rerank": true
+}
+```
 
 ---
 
-## System Architecture & AI Clarification
+## Installation & Setup
 
-PharmaGuard implements a tiered compliance architecture and specifically distinguishes:
+### 1. Backend Environment (Python 3.13.14 tested on Windows CPU)
 
-1. **Deterministic Compliance Rules (Authoritative Decision Layer)**:
-   - Statutory compliance rules and finite-state machine transitions govern all authoritative decisions (e.g. destroyed batches cannot be dispensed).
-2. **Computer Vision & OCR (Package Inspection)**:
-   - Extracts printed batch numbers, manufacturing dates, and expiry dates from packaging to detect label manipulation. Preset blister pack images provide a reliable hackathon demonstration fallback.
-3. **Machine Learning Anomaly Detection (Isolation Forest)**:
-   - Analyzes multidimensional behavioral features (transit delays, quantity variance, duplicate scan frequencies, route anomalies) to compute an AI-assisted anomaly risk score.
-
-> [!NOTE]
-> PharmaGuard uses **AI-assisted risk detection** to alert stakeholders and flag anomalies. Statutory decisions remain rooted in immutable ledgers and deterministic compliance rules.
-
----
-
-## Automated Verification
-
-```bash
-# Run backend pytest compliance suite (10/10 passing):
+```powershell
 cd backend
-.\venv\Scripts\python.exe -m pytest tests/test_compliance.py -v
+python -m venv venv
+.\venv\Scripts\python.exe -m pip install -r requirements.txt
+.\venv\Scripts\python.exe -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.16.0+cpu
+.\venv\Scripts\python.exe -m pip install -r requirements-rag.txt
+```
 
-# Run full end-to-end integration suite:
-$env:PYTHONPATH="backend"
-.\backend\venv\Scripts\python.exe backend/tests/e2e_test_runner.py
+### 2. Place Official Regulatory PDFs & Build Local Index
 
-# Build frontend production bundle:
-cd ../frontend
+Place official PDFs in `data/raw/`, then run:
+
+```powershell
+.\venv\Scripts\python.exe .\scripts\ingest_docs.py
+.\venv\Scripts\python.exe .\scripts\build_index.py
+```
+
+Models are downloaded automatically from Hugging Face and cached locally (not committed to Git):
+- `BAAI/bge-small-en-v1.5` (~135 MB, rev `5c38ec7c405ec4b44b94cc5a9bb96e735b38267a`)
+- `cross-encoder/ms-marco-MiniLM-L-6-v2` (~90 MB, rev `233902d25c440f23af6f7d6e94d2946bac0bee0a`)
+- `Qwen/Qwen2.5-1.5B-Instruct` (~3.1 GB `bfloat16`, rev `989aa7980e4cf806f80c7fef2b1adb7bc71aa306`)
+
+### 3. Frontend Setup
+
+```powershell
+cd frontend
+npm install
 npm run build
 ```
+
+### 4. Launch Locally
+
+Use `start_pharmaguard.bat`, or start in separate terminals:
+
+```powershell
+# Backend (http://127.0.0.1:8000)
+cd backend
+.\venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
+
+# Frontend (http://localhost:5173/regulatory-assistant)
+cd frontend
+npm run dev
+```
+
+---
+
+## Measured Diagnostic Performance (CPU, Local)
+
+> **Important:** These are diagnostic smoke-test measurements on 7 official PDFs (`147` pages → `251` substantive chunks). They are **not** formal labelled accuracy metrics.
+
+- **Fast Search (default, `mode: "search"`):** `2.07 s` warm end-to-end via FastAPI (`32.93 ms` retrieval + `2,014.70 ms` cross-encoder reranking, `825.2 MB` RSS)
+- **Index reload:** `91.94 ms`
+- **Warm BM25 retrieval (avg):** `3.39 ms`
+- **Warm FAISS dense retrieval (avg):** `17.73 ms`
+- **Warm Hybrid RRF retrieval (avg):** `20.88 ms`
+- **Warm Cross-Encoder reranking (top-20 → top-5):** `~1,796 ms`
+- **Qwen2.5-1.5B-Instruct CPU (`bfloat16`) generation:** `~240–309 s` (before Stage 6 prompt trimming)
+- **Peak process RSS (all 3 models loaded):** `~3.23 GB`
+
+## Testing Results
+
+- **RAG & Regulatory API tests (`pytest`):** `30 passed` (ingestion, embeddings/FAISS/BM25/RRF, evaluation metrics, reranking/generation/citation gates, FastAPI endpoints)
+- **Existing PharmaGuard backend tests (`pytest`):** `18 passed` (`test_compliance.py` + `test_product_lifecycle.py`)
+- **Frontend TypeScript + Vite build (`npm run build`):** Passed (`0` errors, `2.87 s`)
+
+---
+
+## Evaluation Methodology & Status
+
+Evaluation script: `backend/scripts/evaluate_retrieval.py`  
+Manual labelling helper: `backend/scripts/export_labelling_csv.py` → `data/eval/manual_labelling_20.csv`  
+Failure analysis: `docs/errors.md`
+
+- **Formal `Recall@1`, `Recall@5`, `MRR`:** **`PENDING`** (no fabricated questions or labels — `data/eval.jsonl` awaits manual labelling).
+- Supports comparing `bm25`, `dense`, `hybrid`, and `hybrid_reranked` modes, excluding `answerable: false` items from recall/MRR.
+
+---
+
+## Known Limitations & Future Work
+
+1. **CPU LLM latency:** Unquantized `bfloat16` 1.5B generation on CPUs without native BF16 AVX-512 is slow; **Fast Search** is the default interactive mode.
+2. **Formal evaluation pending:** Populate `data/eval.jsonl` using `data/eval/manual_labelling_20.csv` to calibrate provisional abstention thresholds (`PROVISIONAL_MIN_DENSE_SCORE`, `PROVISIONAL_MIN_RERANK_LOGIT`).
+3. **GGUF / INT4 quantization:** Future optimization with `llama.cpp` / ONNX / OpenVINO could cut CPU generation latency dramatically.
+4. **Scanned PDF OCR:** Pages flagged as `likely_scanned` are logged and skipped rather than OCR'd in MVP.
+
+---
+
+## Security & Git Hygiene
+
+`.gitignore` excludes `data/raw/*.pdf`, `data/processed/*`, `data/index/*`, `*.safetensors`, `*.bin`, `*.faiss`, `.env`, and model caches. Do not commit model weights, indexes, or secrets.

@@ -23,20 +23,47 @@ dist/
 frontend/dist/
 dist-ssr/
 
-# Logs and databases
+# Logs and local databases
 *.log
 npm-debug.log*
 yarn-debug.log*
 *.db
+*.sqlite
 *.sqlite3
 
-# Environment variables
+# Environment variables & secrets
 .env
+.env.*
 !.env.example
 *.local
+*.pem
+*.key
+secrets/
 
 # OS / Editor
 .DS_Store
 Thumbs.db
 *.swp
 *.swo
+.vscode/
+
+# RAG raw PDFs, processed outputs, indexes, and model caches
+data/raw/*.pdf
+data/processed/
+!data/processed/.gitkeep
+data/index/
+!data/index/.gitkeep
+data/eval/retrieval_eval_report.json
+
+# Hugging Face caches & downloaded model weights
+*.safetensors
+*.bin
+*.pt
+*.pth
+*.onnx
+*.gguf
+*.faiss
+*.pkl
+.cache/
+huggingface_cache/
+models/

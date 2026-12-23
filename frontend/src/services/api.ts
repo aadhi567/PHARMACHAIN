@@ -2,7 +2,8 @@ import {
   User, Batch, BatchEvent, ReturnRequest, Pickup,
   DestructionRecord, FraudIncident, Alert, ScanVerifyResponse,
   OCRAnalyzeResponse, DashboardStats, Role,
-  Product, ProductRegisterRequest, RetailerVerifyRequest, RetailerVerifyResponse
+  Product, ProductRegisterRequest, RetailerVerifyRequest, RetailerVerifyResponse,
+  RagStatusResponse, RagDocumentInfo, RagAskRequest, RagAskResponse
 } from '../types';
 
 const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:8000/api';
@@ -288,6 +289,24 @@ export const api = {
     return request('/products/verify-retailer', {
       method: 'POST',
       body: JSON.stringify(data)
+    });
+  },
+
+  // Regulatory AI Assistant (RAG)
+  async getRagStatus(): Promise<RagStatusResponse> {
+    return request('/regulatory/status');
+  },
+  async getRagDocuments(): Promise<RagDocumentInfo[]> {
+    return request('/regulatory/documents');
+  },
+  async askRegulatoryAssistant(
+    data: RagAskRequest,
+    signal?: AbortSignal
+  ): Promise<RagAskResponse> {
+    return request('/regulatory/ask', {
+      method: 'POST',
+      body: JSON.stringify(data),
+      signal
     });
   }
 };

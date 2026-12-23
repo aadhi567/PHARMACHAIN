@@ -5,7 +5,7 @@ import {
   LayoutDashboard, ScanLine, Package, Undo2, Truck,
   Building2, Flame, ShieldAlert, FileText, History,
   Settings, HelpCircle, ShieldCheck, CheckSquare,
-  AlertTriangle, Inbox
+  AlertTriangle, Inbox, BookOpenCheck
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -76,7 +76,10 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen }) => {
     }
   };
 
-  const menuItems = getMenuItems();
+  const menuItems = [
+    ...getMenuItems(),
+    { label: 'Regulatory AI', path: '/regulatory-assistant', icon: <BookOpenCheck className="w-4 h-4" /> },
+  ];
 
   return (
     <aside

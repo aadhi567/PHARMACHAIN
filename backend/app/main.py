@@ -9,7 +9,7 @@ from app.models.models import User
 from app.seed_data import seed_database
 
 # Routers
-from app.api import auth, batches, returns, pickups, destruction, scans, fraud, alerts, dashboard, demo, products
+from app.api import auth, batches, returns, pickups, destruction, scans, fraud, alerts, dashboard, demo, products, regulatory
 from sqlalchemy import text
 
 app = FastAPI(
@@ -51,6 +51,7 @@ app.include_router(fraud.router, prefix=settings.API_PREFIX)
 app.include_router(alerts.router, prefix=settings.API_PREFIX)
 app.include_router(dashboard.router, prefix=settings.API_PREFIX)
 app.include_router(demo.router, prefix=settings.API_PREFIX)
+app.include_router(regulatory.router, prefix=settings.API_PREFIX)
 
 @app.on_event("startup")
 def on_startup():

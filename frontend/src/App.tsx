@@ -18,6 +18,7 @@ import { HelpPage } from './pages/HelpPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { DocumentsPage } from './pages/DocumentsPage';
 import { AlertsPage } from './pages/AlertsPage';
+import { RegulatoryAssistantPage } from './pages/RegulatoryAssistantPage';
 
 export const App: React.FC = () => {
   return (
@@ -44,6 +45,7 @@ export const App: React.FC = () => {
                   <Route path="/scan" element={<ScanPage />} />
                   <Route path="/batches/:id" element={<BatchDetailPage />} />
                   <Route path="/documents" element={<DocumentsPage />} />
+                  <Route path="/regulatory-assistant" element={<RegulatoryAssistantPage />} />
                   <Route path="/alerts" element={<AlertsPage />} />
                   <Route path="/help" element={<HelpPage />} />
                   <Route path="/settings" element={<SettingsPage />} />

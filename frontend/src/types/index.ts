@@ -275,3 +275,98 @@ export interface RetailerVerifyResponse {
 }
 
 export type { CanonicalMedicineRecord, MedicineVerificationResult } from '../utils/medicineRegistry';
+
+// --- Regulatory AI Assistant (RAG) ---
+export interface RagStatusResponse {
+  status: 'ready' | 'index_missing';
+  documents_indexed: number;
+  chunks_indexed: number;
+  embedding_dimension: number | null;
+  embedding_model: string;
+  embedding_model_loaded: boolean;
+  reranker_model: string;
+  reranker_model_loaded: boolean;
+  generation_model: string;
+  generation_model_loaded: boolean;
+  device: string;
+  index_created_at: string | null;
+  disclaimer: string;
+}
+
+export interface RagDocumentInfo {
+  document_name: string;
+  document_type: string | null;
+  year: number | null;
+  total_pages: number | null;
+  indexed_chunks: number;
+  extraction_status: string | null;
+}
+
+export interface RagRetrievalResult {
+  rank: number;
+  chunk_id: string;
+  document_name: string;
+  document_type: string | null;
+  section: string | null;
+  page_start: number;
+  page_end: number;
+  year: number | null;
+  text: string;
+  token_count: number;
+  retrieval_mode: string;
+  bm25_score: number | null;
+  dense_score: number | null;
+  rrf_score: number | null;
+  bm25_rank: number | null;
+  dense_rank: number | null;
+  rerank_score: number | null;
+  pre_rerank_rank: number | null;
+}
+
+export interface RagCitationItem {
+  citation_id: number;
+  document_name: string;
+  document_type: string | null;
+  section: string | null;
+  page_range: string;
+  year: number | null;
+  supporting_excerpt: string;
+  chunk_id: string;
+}
+
+export interface RagLatencyBreakdown {
+  retrieval: number;
+  reranking: number;
+  generation: number;
+  total: number;
+}
+
+export interface RagAskResponse {
+  question: string;
+  answer: string;
+  abstained: boolean;
+  generation_status:
+    | 'not_requested'
+    | 'verified'
+    | 'abstained'
+    | 'suppressed_unverified'
+    | 'failed'
+    | 'timeout';
+  warning: string | null;
+  disclaimer: string;
+  citations: RagCitationItem[];
+  retrieved_passages: RagRetrievalResult[];
+  retrieval_mode: string;
+  embedding_model: string;
+  reranker_model: string | null;
+  generation_model: string | null;
+  invalid_citations_stripped: number[];
+  latency_ms: RagLatencyBreakdown;
+}
+
+export interface RagAskRequest {
+  question: string;
+  mode: 'search' | 'generate';
+  top_k?: number;
+  rerank?: boolean;
+}
